@@ -4,12 +4,17 @@
     catalog-diff/summary.py REPORT.json          # Markdown, for a pull request comment
     catalog-diff/summary.py --text REPORT.json   # plain text, for a terminal
 
-Nodes that change in the same way are reported together.
-Exits 1 when the report is missing or any node failed to compile.
+Nodes that change in the same way are reported together. When run.sh used exported
+facts, the nodes.json it leaves beside the report says what each node stands for and
+how old its facts are.
+
+Exits 1 when the report is missing, or any node failed to compile or is missing from it.
 """
 
 import json
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
 
 
 def node_reports(report):
@@ -57,10 +62,49 @@ def headline(nodes, failed):
     return lines
 
 
-def markdown(nodes, failed):
+def exported_nodes(report_path):
+    """What run.sh recorded about exported facts, by certname. Empty for stand-in agents."""
+    path = Path(report_path).with_name("nodes.json")
+    if not path.exists():
+        return {}
+    return {node["certname"]: node for node in json.loads(path.read_text(encoding="utf-8"))}
+
+
+def stands_for(node):
+    """The kind of node an exported one represents, such as "webserver, AlmaLinux, 9 (214 nodes)"."""
+    if not node.get("group"):
+        return "itself"
+    kind = ", ".join(str(value) for value in node["group"].values() if value is not None) or "no role"
+    size = node.get("group_size") or 1
+    return f"{kind} ({size} node{'' if size == 1 else 's'})"
+
+
+def coverage(exported):
+    """When the facts were collected, and what each exported node stands for."""
+    collected = sorted(node["collected"] for node in exported.values() if node.get("collected"))
+    if len(collected) == len(exported):
+        oldest = datetime.fromisoformat(collected[0].replace("Z", "+00:00"))
+        days = (datetime.now(timezone.utc) - oldest).days
+        age = f"The oldest were collected on {oldest:%Y-%m-%d}, {days} day{'' if days == 1 else 's'} ago."
+    else:
+        age = "Some have no collection date."
+    return (
+        f"Compiled with facts exported from {len(exported)} node{'' if len(exported) == 1 else 's'}. {age} "
+        "Kinds of node that are not listed were not compared.",
+        [(name, stands_for(node)) for name, node in sorted(exported.items())],
+    )
+
+
+def markdown(nodes, failed, exported):
     out = ["## Catalog diff", ""]
     out += [f"**{line}**" for line in headline(nodes, failed)]
     out.append("")
+
+    if exported:
+        note, kinds = coverage(exported)
+        out += [note, "", "| Node | Stands for |", "|---|---|"]
+        out += [f"| `{name}` | {kind} |" for name, kind in kinds]
+        out.append("")
 
     if nodes:
         out += ["| Node | Catalog changed | Added / removed | Differences |", "|---|---|---|---|"]
@@ -89,8 +133,12 @@ def markdown(nodes, failed):
     return out
 
 
-def text(nodes, failed):
+def text(nodes, failed, exported):
     out = headline(nodes, failed) + [""]
+
+    if exported:
+        note, kinds = coverage(exported)
+        out += [note] + [f"  {name}: {kind}" for name, kind in kinds] + [""]
 
     if nodes:
         width = max(len(name) for name in nodes)
@@ -137,7 +185,12 @@ def main():
 
     nodes = node_reports(report)
     failed = report.get("pull_output", {}).get("failed_nodes", {})
-    print("\n".join(render(nodes, failed)).rstrip())
+    exported = exported_nodes(args[0])
+    # Catalog Diff only records failures from the new environment. A node that fails
+    # in the old one is left out of the report altogether.
+    for name in exported.keys() - nodes.keys() - failed.keys():
+        failed[name] = "Not in the report. Its catalog from the base branch probably failed to compile."
+    print("\n".join(render(nodes, failed, exported)).rstrip())
     return 1 if failed else 0
 
 

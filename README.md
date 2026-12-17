@@ -50,6 +50,50 @@ catalog-diff/run.sh production tune-nginx
 
 Set `KEEP=1` to leave the stack running afterwards.
 
+## Use the facts of real nodes
+
+The stand-in agents only have a container's facts. If you can get an export from your
+production OpenVoxDB, the diff can compile with the facts of real nodes instead, without any
+access to production itself.
+
+Someone who can reach OpenVoxDB runs `catalog-diff/export-facts.rb`. It only reads, and needs
+nothing but the Ruby from the agent package. On the OpenVoxDB host itself:
+
+```console
+/opt/puppetlabs/puppet/bin/ruby export-facts.rb --output facts
+```
+
+From another host, pass `--url https://openvoxdb.example.com:8081` with `--cert`, `--key` and
+`--ca`.
+
+It groups the nodes by `pp_role`, operating system and major release, and writes one JSON file
+for the first node of each group. `--group-by` changes what tells kinds of node apart,
+`--per-group` exports more of each, and `--certname` picks exact nodes.
+
+Then give the directory to `run.sh`, which loads the files into its own OpenVoxDB and starts no
+agents:
+
+```console
+FACTS_DIR=facts catalog-diff/run.sh production tune-nginx
+```
+
+The summary adds what each node stands for and how old the facts are. In CI, fetch the export
+in a step before the diff and set `FACTS_DIR` on the step that runs it. This repository's
+workflow doesn't do that, and it isn't tested yet.
+
+- **Treat the export as private.** It holds host names, addresses, and whatever your custom
+  facts collect. The script leaves out cloud metadata and facts with names like `*password*`
+  and `*token*`, and `--exclude` adds more, but it can't recognize a secret under another name.
+  Look at the files, keep them out of the repository, and remember that anyone who can change
+  the workflow or the scripts in a pull request can read them.
+- **Refresh it on a schedule.** A new role or operating system isn't compared until a node
+  that has it is in the export.
+- **Only facts are exported.** Exported resources and `puppetdb_query` find nothing from other
+  nodes.
+- **Both branches have to compile.** Catalog Diff leaves a node out of its report when the base
+  branch fails to compile. With exported facts that fails the check, including on the pull
+  request that fixes it.
+
 ## Fit it to your control repo
 
 Copy `catalog-diff/` and the workflow, then change what differs:
@@ -87,10 +131,11 @@ The scripts in `catalog-diff/server-entrypoint.d/` and the settings in
 
 ## What it can't show
 
-The agents are stand-ins. They have your roles and whatever `facts.yaml` gives them, but
-their core facts are a container's: a change that depends on a real node's operating
-system, hardware, or network won't show, and a change that works on one operating system and
-breaks on another shows once. For that, run it against your servers.
+Unless you use exported facts, the agents are stand-ins. They have your roles and whatever
+`facts.yaml` gives them, but their core facts are a container's: a change that depends on a
+real node's operating system, hardware, or network won't show, and a change that works on one
+operating system and breaks on another shows once. For that, use the facts of real nodes, or
+run it against your servers.
 
 ## Use it against your own servers
 
