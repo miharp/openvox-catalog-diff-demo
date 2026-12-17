@@ -1,0 +1,22 @@
+---
+name: Catalog diff with onceover
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  catalog_diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the target branch is needed, too
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - run: bundle exec onceover run catalog_diff --from "origin/$GITHUB_BASE_REF"
+      - if: ${{ !cancelled() }}
+        run: cat .onceover/catalog_diff/summary.md >> "$GITHUB_STEP_SUMMARY"

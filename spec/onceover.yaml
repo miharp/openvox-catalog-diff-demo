@@ -1,0 +1,16 @@
+# Which roles are compiled with the facts of which nodes
+classes:
+  - role::database
+  - role::webserver
+nodes:
+  - db01
+  - web01
+node_groups: {}
+class_groups: {}
+test_matrix:
+  - db01:
+      classes: role::database
+      tests: spec
+  - web01:
+      classes: role::webserver
+      tests: spec

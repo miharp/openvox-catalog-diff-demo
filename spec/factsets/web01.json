@@ -1,0 +1,32 @@
+{
+  "name": "web01",
+  "values": {
+    "kernel": "Linux",
+    "networking": {
+      "fqdn": "web01.example.com",
+      "hostname": "web01",
+      "domain": "example.com"
+    },
+    "os": {
+      "name": "Ubuntu",
+      "family": "Debian",
+      "architecture": "amd64",
+      "release": {
+        "full": "24.04",
+        "major": "24.04"
+      },
+      "distro": {
+        "id": "Ubuntu",
+        "codename": "noble"
+      }
+    },
+    "service_provider": "systemd",
+    "systemd": true,
+    "systemd_version": "255",
+    "path": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  },
+  "trusted": {
+    "certname": "web01.example.com",
+    "pp_role": "webserver"
+  }
+}
