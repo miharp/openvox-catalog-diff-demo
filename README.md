@@ -40,6 +40,13 @@ didn't or the diff itself failed.
 or plain text with `--text`. Nodes that change in the same way are listed together. It exits 1
 when any node failed to compile, which is what fails the check.
 
+## A lighter way, with onceover
+
+`.github/workflows/onceover.yml` compares the same two versions without a server or containers,
+using [onceover-catalog_diff](https://github.com/miharp/onceover-catalog_diff). It compiles the
+roles in `spec/onceover.yaml` with the facts in `spec/factsets/`, and shows the changes on the
+page of the workflow run. It skips `site.pp`, so it doesn't test how nodes are classified.
+
 ## Try it locally
 
 You need Docker with Compose, and Git.
