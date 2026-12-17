@@ -19,6 +19,16 @@ class profile::postgresql (
     notify  => Service['postgresql'],
   }
 
+  file { '/etc/postgresql/conf.d/logging.conf':
+    ensure  => file,
+    owner   => 'postgres',
+    group   => 'postgres',
+    mode    => '0644',
+    content => "log_min_duration_statement = 1000\n",
+    require => Package['postgresql'],
+    notify  => Service['postgresql'],
+  }
+
   service { 'postgresql':
     ensure => running,
     enable => true,
